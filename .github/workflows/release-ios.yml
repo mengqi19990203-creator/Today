@@ -1,0 +1,60 @@
+name: Release iOS IPA
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build unsigned app
+        run: |
+          xcodebuild \
+            -project Today.xcodeproj \
+            -scheme Today \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Today.app Payload/
+          zip -qry "Today-unsigned-${GITHUB_REF_NAME}.ipa" Payload
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Today-unsigned-${{ github.ref_name }}.ipa
+          overwrite_files: true
+          body: |
+            ## Today for iOS
+
+            未签名 IPA，需要通过 AltStore / Sideloadly 使用自己的 Apple ID 自签后安装。
+
+            - Bundle ID: `com.mengqi.dailybloom`
+            - 架构: arm64
+            - 最低系统: iOS 16.0
+
+            ### 安装步骤
+            1. 下载下方的 `Today-unsigned-*.ipa`
+            2. 用 AltStore / Sideloadly 连接 iPhone，使用自己的 Apple ID 签名安装
+            3. 免费 Apple ID 的签名 7 天有效，到期需重新签名
+
+            后端 `backend/` 是可选的本地同步服务，不启动后端时 App 的本地功能仍可使用。
